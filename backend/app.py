@@ -1,18 +1,30 @@
-from flask import Flask, request, jsonify, send_file
+from flask import Flask, request, jsonify, send_file, send_from_directory
 from flask_cors import CORS
 from gtts import gTTS
 import requests
+import os
 from io import BytesIO
 
 app = Flask(__name__)
 CORS(app)
 
-
+# Show the website homepage
 @app.route("/")
 def home():
-    return "Text to Speech App is Running!"
+    return send_from_directory(
+        os.path.join(app.root_path, "..", "frontend"),
+        "index.html"
+    )
 
+# Load CSS and JavaScript files
+@app.route("/<path:filename>")
+def frontend_files(filename):
+    return send_from_directory(
+        os.path.join(app.root_path, "..", "frontend"),
+        filename
+    )
 
+# Translate text and convert it into speech
 @app.route("/speak", methods=["POST"])
 def speak():
     data = request.get_json()
@@ -24,11 +36,8 @@ def speak():
         return jsonify({"error": "Please enter text"}), 400
 
     try:
-        # English: use the original text directly
         if language == "en":
             translated_text = text
-
-        # Other languages: translate English into selected language
         else:
             url = "https://api.mymemory.translated.net/get"
 
@@ -44,12 +53,8 @@ def speak():
             )
 
             result.raise_for_status()
-
             translated_text = result.json()["responseData"]["translatedText"]
 
-        print("Translated text:", translated_text)
-
-        # Convert text into speech
         audio = BytesIO()
 
         speech = gTTS(
@@ -69,9 +74,7 @@ def speak():
 
     except Exception as e:
         print("ERROR:", e)
-
         return jsonify({"error": str(e)}), 500
-
 
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
