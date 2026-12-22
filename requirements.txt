@@ -1,5 +1,4 @@
 Flask
-gTTS
-flask-cors
 requests
+gTTS
 gunicorn
