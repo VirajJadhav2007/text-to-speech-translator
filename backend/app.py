@@ -1,44 +1,46 @@
 from flask import Flask, request, jsonify, send_file, send_from_directory
 from flask_cors import CORS
-from gtts import gTTS
+from gtts import gTTS, lang
 import requests
 import os
+import time
 from io import BytesIO
 
 app = Flask(__name__)
 CORS(app)
 
-# Show the website homepage
+FRONTEND = os.path.join(app.root_path, "..", "frontend")
+
 @app.route("/")
 def home():
-    return send_from_directory(
-        os.path.join(app.root_path, "..", "frontend"),
-        "index.html"
-    )
+    return send_from_directory(FRONTEND, "index.html")
 
-# Load CSS and JavaScript files
+
 @app.route("/<path:filename>")
 def frontend_files(filename):
-    return send_from_directory(
-        os.path.join(app.root_path, "..", "frontend"),
-        filename
-    )
+    return send_from_directory(FRONTEND, filename)
 
-# Translate text and convert it into speech
+
 @app.route("/speak", methods=["POST"])
 def speak():
-    data = request.get_json()
+
+    data = request.get_json(silent=True) or {}
 
     text = data.get("text", "").strip()
     language = data.get("language", "en")
 
     if not text:
-        return jsonify({"error": "Please enter text"}), 400
+        return jsonify({"error": "Please enter text."}), 400
+
+    if language not in lang.tts_langs():
+        return jsonify({"error": "Unsupported language."}), 400
 
     try:
-        if language == "en":
-            translated_text = text
-        else:
+        translated_text = text
+
+        # Translate English text
+        if language != "en":
+
             url = "https://api.mymemory.translated.net/get"
 
             params = {
@@ -52,9 +54,16 @@ def speak():
                 timeout=15
             )
 
+            if result.status_code == 429:
+                return jsonify({
+                    "error": "Translation service is busy. Please try again later."
+                }), 429
+
             result.raise_for_status()
+
             translated_text = result.json()["responseData"]["translatedText"]
 
+        # Generate speech
         audio = BytesIO()
 
         speech = gTTS(
@@ -68,13 +77,17 @@ def speak():
         return send_file(
             audio,
             mimetype="audio/mpeg",
-            as_attachment=False,
             download_name="speech.mp3"
         )
 
     except Exception as e:
+
         print("ERROR:", e)
-        return jsonify({"error": str(e)}), 500
+
+        return jsonify({
+            "error": "Speech generation failed. Please try again later."
+        }), 500
+
 
 if __name__ == "__main__":
     app.run(debug=True, port=5000)
