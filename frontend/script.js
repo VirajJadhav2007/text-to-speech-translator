@@ -14,24 +14,24 @@ speakBtn.addEventListener("click", async function () {
     }
 
     speakBtn.disabled = true;
-   message.textContent = "Translating and converting text to speech...";
+    message.textContent = "Translating and converting text to speech...";
 
     try {
-        const response = await fetch("http://127.0.0.1:5000/speak", {
+        const response = await fetch("/speak", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
             },
-           body: JSON.stringify({
-    text: text,
-    language: languageSelect.value
-})
+            body: JSON.stringify({
+                text: text,
+                language: languageSelect.value
+            })
         });
 
         if (!response.ok) {
-    const errorData = await response.json();
-    throw new Error(errorData.error || "Speech conversion failed");
-}
+            const errorData = await response.json();
+            throw new Error(errorData.error || "Speech conversion failed");
+        }
 
         const audioBlob = await response.blob();
         const audioURL = URL.createObjectURL(audioBlob);
