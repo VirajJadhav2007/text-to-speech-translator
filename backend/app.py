@@ -1,16 +1,26 @@
-from flask import Flask, request, jsonify, send_file
+from flask import Flask, request, jsonify, send_file, send_from_directory
 from flask_cors import CORS
 from gtts import gTTS
 import requests
 from io import BytesIO
+import os
 
 app = Flask(__name__)
 CORS(app)
 
+FRONTEND_FOLDER = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "..", "frontend")
+)
+
 
 @app.route("/")
 def home():
-    return "Text to Speech App is Running!"
+    return send_from_directory(FRONTEND_FOLDER, "index.html")
+
+
+@app.route("/<path:filename>")
+def frontend_files(filename):
+    return send_from_directory(FRONTEND_FOLDER, filename)
 
 
 @app.route("/speak", methods=["POST"])
@@ -24,11 +34,8 @@ def speak():
         return jsonify({"error": "Please enter text"}), 400
 
     try:
-        # English: use the original text directly
         if language == "en":
             translated_text = text
-
-        # Other languages: translate English into selected language
         else:
             url = "https://api.mymemory.translated.net/get"
 
@@ -37,26 +44,14 @@ def speak():
                 "langpair": f"en|{language}"
             }
 
-            result = requests.get(
-                url,
-                params=params,
-                timeout=15
-            )
-
+            result = requests.get(url, params=params, timeout=15)
             result.raise_for_status()
 
             translated_text = result.json()["responseData"]["translatedText"]
 
-        print("Translated text:", translated_text)
-
-        # Convert text into speech
         audio = BytesIO()
 
-        speech = gTTS(
-            text=translated_text,
-            lang=language
-        )
-
+        speech = gTTS(text=translated_text, lang=language)
         speech.write_to_fp(audio)
         audio.seek(0)
 
@@ -69,7 +64,6 @@ def speak():
 
     except Exception as e:
         print("ERROR:", e)
-
         return jsonify({"error": str(e)}), 500
 
 
