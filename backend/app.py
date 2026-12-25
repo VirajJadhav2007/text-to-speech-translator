@@ -1,7 +1,7 @@
 from flask import Flask, request, jsonify, send_file, send_from_directory
 from flask_cors import CORS
 from gtts import gTTS
-import requests
+from deep_translator import GoogleTranslator
 from io import BytesIO
 import os
 
@@ -37,21 +37,18 @@ def speak():
         if language == "en":
             translated_text = text
         else:
-            url = "https://api.mymemory.translated.net/get"
-
-            params = {
-                "q": text,
-                "langpair": f"en|{language}"
-            }
-
-            result = requests.get(url, params=params, timeout=15)
-            result.raise_for_status()
-
-            translated_text = result.json()["responseData"]["translatedText"]
+            translated_text = GoogleTranslator(
+                source="en",
+                target=language
+            ).translate(text)
 
         audio = BytesIO()
 
-        speech = gTTS(text=translated_text, lang=language)
+        speech = gTTS(
+            text=translated_text,
+            lang=language
+        )
+
         speech.write_to_fp(audio)
         audio.seek(0)
 
