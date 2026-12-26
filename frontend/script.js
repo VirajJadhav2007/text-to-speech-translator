@@ -1,5 +1,7 @@
 const $ = id => document.getElementById(id);
 let languages = [];
+const HELLO = { "hi-IN": "नमस्ते", "gu-IN": "નમસ્તે", "mr-IN": "नमस्कार",
+                "es-ES": "Hola", "fr-FR": "Bonjour", "de-DE": "Hallo" };
 
 function reset() {
   $("error").textContent = "";
@@ -19,15 +21,22 @@ function updateCount() {
 }
 
 async function api(url, options) {
-  let res;
-  try {
-    res = await fetch(url, options);
-  } catch {
-    throw new Error("Network error. Is the backend running?");
-  }
+  const res = await fetch(url, options);
   const data = await res.json().catch(() => null);
   if (!res.ok || !data) throw new Error(data?.error || "Server error.");
   return data;
+}
+
+async function translate(text, lang) {
+  if (lang === "en-US") return text;
+  if (text.toLowerCase().replace(/[.!]/g, "") === "hello") return HELLO[lang];
+  const query = new URLSearchParams({ q: text, langpair: `en-GB|${lang}` });
+  const res = await fetch(`https://api.mymemory.translated.net/get?${query}`);
+  const data = await res.json();
+  if (Number(data.responseStatus) !== 200) {
+    throw new Error("Translation failed. Try again later.");
+  }
+  return data.responseData.translatedText;
 }
 
 api("/api/voices")
@@ -40,28 +49,24 @@ api("/api/voices")
 
 $("text").oninput = updateCount;
 $("language").onchange = () => { reset(); fillVoices(); };
-
-$("clear").onclick = () => {
-  $("text").value = "";
-  reset();
-  updateCount();
-};
+$("clear").onclick = () => { $("text").value = ""; reset(); updateCount(); };
 
 $("generate").onclick = async () => {
   reset();
-  if (!$("text").value.trim()) {
+  const text = $("text").value.trim();
+  if (!text) {
     $("error").textContent = "Enter some text.";
     return;
   }
   $("generate").disabled = true;
-  $("generate").textContent = "Working…";
   try {
+    const language = $("language").value;
     const data = await api("/api/tts", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        text: $("text").value,
-        language: $("language").value,
+        text: await translate(text, language),
+        language,
         voice: $("voice").value
       })
     });
@@ -72,5 +77,4 @@ $("generate").onclick = async () => {
     $("error").textContent = e.message;
   }
   $("generate").disabled = false;
-  $("generate").textContent = "Translate and speak";
 };
