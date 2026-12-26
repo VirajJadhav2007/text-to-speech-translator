@@ -1,7 +1,5 @@
 const $ = id => document.getElementById(id);
 let languages = [];
-const HELLO = { "hi-IN": "नमस्ते", "gu-IN": "નમસ્તે", "mr-IN": "नमस्कार",
-                "es-ES": "Hola", "fr-FR": "Bonjour", "de-DE": "Hallo" };
 
 function reset() {
   $("error").textContent = "";
@@ -29,14 +27,16 @@ async function api(url, options) {
 
 async function translate(text, lang) {
   if (lang === "en-US") return text;
-  if (text.toLowerCase().replace(/[.!]/g, "") === "hello") return HELLO[lang];
-  const query = new URLSearchParams({ q: text, langpair: `en-GB|${lang}` });
-  const res = await fetch(`https://api.mymemory.translated.net/get?${query}`);
-  const data = await res.json();
-  if (Number(data.responseStatus) !== 200) {
-    throw new Error("Translation failed. Try again later.");
+  const q = new URLSearchParams({
+    client: "gtx", sl: "en", tl: lang.split("-")[0], dt: "t", q: text
+  });
+  try {
+    const res = await fetch(`https://translate.googleapis.com/translate_a/single?${q}`);
+    const data = await res.json();
+    return data[0].map(part => part[0]).join("");
+  } catch {
+    throw new Error("Translation failed. Wait a little and try again.");
   }
-  return data.responseData.translatedText;
 }
 
 api("/api/voices")
