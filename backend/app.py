@@ -4,7 +4,6 @@ import uuid
 from pathlib import Path
 
 import edge_tts
-from deep_translator import MyMemoryTranslator
 from flask import Flask, jsonify, request, send_from_directory
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
@@ -14,7 +13,7 @@ limiter = Limiter(get_remote_address, app=app)
 
 AUDIO = Path(__file__).parent.resolve() / "audio"
 AUDIO.mkdir(exist_ok=True)
-MAX_LENGTH = 500
+MAX_LENGTH = 1500
 
 # code: (name, female voice, male voice)
 LANGUAGES = {
@@ -25,16 +24,6 @@ LANGUAGES = {
     "es-ES": ("Spanish", "Elvira", "Alvaro"),
     "fr-FR": ("French", "Denise", "Henri"),
     "de-DE": ("German", "Katja", "Conrad"),
-}
-
-# fixed translations for "hello"
-HELLO = {
-    "hi-IN": "नमस्ते",
-    "gu-IN": "નમસ્તે",
-    "mr-IN": "नमस्कार",
-    "es-ES": "Hola",
-    "fr-FR": "Bonjour",
-    "de-DE": "Hallo",
 }
 
 
@@ -48,15 +37,6 @@ def voices_for(code):
 
 def fail(message, status=400):
     return jsonify(success=False, error=message), status
-
-
-def translate(text, language):
-    """Translate English text into the selected language."""
-    if language == "en-US":
-        return text
-    if text.lower().strip(" .!") == "hello":
-        return HELLO[language]
-    return MyMemoryTranslator(source="en-GB", target=language).translate(text)
 
 
 @app.errorhandler(429)
@@ -107,11 +87,8 @@ def tts():
         if time.time() - old.stat().st_mtime > 3600:
             old.unlink(missing_ok=True)
 
-    try:
-        translated = translate(text.strip(), language)
-    except Exception:
-        app.logger.exception("Translation failed")
-        return fail("Translation failed. Wait a little and try again.", 503)
+    # the browser has already translated the text
+    translated = text.strip()
 
     name = f"{uuid.uuid4().hex}.mp3"
     try:
